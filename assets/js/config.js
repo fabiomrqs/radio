@@ -53,6 +53,8 @@ export const CONFIG = {
     qaPanel: true,
     /** false = faixas ainda não lançadas aparecem como “Em breve” e não podem ser escolhidas. */
     unreleasedSelectable: false,
+    /** true = campanha encerrada: a home mostra "Obrigado por participar!" e o fluxo vai direto para a rádio. */
+    campanhaEncerrada: true,
   },
 
   links: {
@@ -69,6 +71,15 @@ export const CONFIG = {
    * é enviado no header X-Captcha-Token. O script do provedor deve ser incluído no index.html.
    */
   captcha: { provider: null, siteKey: null },
+
+  /**
+   * Resultado. A home troca sozinha para "Temos um vencedor!" a partir de dates.result (11/12 às 19h),
+   * desde que o nome esteja preenchido aqui ou em VENCEDOR_NOME no Render. Deixe '' até lá.
+   */
+  resultado: {
+    vencedor: '',   // nome abreviado, ex.: 'J. M. S.'
+    faixa: '',      // música escolhida pelo vencedor; vazio esconde a linha
+  },
 
   timezone: 'America/Sao_Paulo',
 };

@@ -77,6 +77,8 @@ let status = { phase: 'promo', winner: null };
 
 async function loadStatus() {
   try { status = await api.getStatus(); } catch (_) { status = { phase: phaseByDate(), winner: null }; }
+  // Campanha encerrada: mesmo que o servidor ainda diga 'pre'/'promo', o site mostra a fase encerrada
+  if (CONFIG.features.campanhaEncerrada && ['pre', 'promo'].includes(status.phase)) status.phase = 'encerrada';
   if (QA && params.get('fase')) {
     status.phase = params.get('fase');
     if (['resultado', 'arquivo'].includes(status.phase) && !status.winner) status.winner = { displayName: 'Ana S.' };
@@ -96,22 +98,17 @@ function phaseByDate(now = new Date()) {
    ============================================================ */
 const ROUTES = {
   inicio:       { screen: () => homeScreen(), title: 'Rádio GTAVI: The Album' },
-  musica:       { screen: 'musica', title: 'Escolha a faixa', back: 'inicio', guard: () => isPromo() },
-  resposta:     { screen: 'resposta', title: 'Por que essa faixa', back: 'musica', guard: () => isPromo() && state.trackId ? true : 'musica' },
-  cadastro:     { screen: 'cadastro', title: 'Seus dados', back: 'resposta', guard: () => isPromo() && state.trackId && state.answer.trim() ? true : 'resposta' },
-  confirmado:   { screen: 'confirmado', title: 'Participação confirmada', guard: () => !!state.participationId },
-  quiz:         { screen: 'quiz', title: 'Minha rádio', back: () => quizBack(), guard: () => canMakeRadio() },
-  personalizar: { screen: 'personalizar', title: 'Nome da rádio', back: 'quiz', guard: () => canMakeRadio() && quizComplete() ? true : 'quiz' },
+  musica:       { screen: 'musica', title: 'Escolha a faixa', back: 'inicio' },
+  quiz:         { screen: 'quiz', title: 'Minha rádio', back: () => quizBack(), guard: () => (state.trackId ? true : 'musica') },
+  personalizar: { screen: 'personalizar', title: 'Nome da rádio', back: 'quiz', guard: () => (!state.trackId ? 'musica' : quizComplete() ? true : 'quiz') },
   radio:        { screen: 'radio', title: 'Sua rádio', back: 'inicio', guard: () => !!state.radio },
 };
-/* Antes do início ('pre') o fluxo de participação fica liberado no front para testes.
-   O backend deve recusar envios fora do período com 403 promo_closed. */
 const isPromo = () => ['pre', 'promo'].includes(status.phase);
-const canMakeRadio = () => (isPromo() ? !!state.participationId : ['encerrada', 'resultado'].includes(status.phase));
+/** Nome do vencedor: o do servidor (VENCEDOR_NOME) ou o do config.js. */
+const winnerName = () => (status.winner?.displayName || CONFIG.resultado?.vencedor || '').trim();
 function homeScreen() {
-  if (status.phase === 'arquivo') return 'home-arquivo';
-  if (['encerrada', 'resultado'].includes(status.phase)) return 'home-pos';
-  return 'home-promo';
+  if (['resultado', 'arquivo'].includes(status.phase) && winnerName()) return 'home-resultado';
+  return 'home-encerrada';
 }
 
 let current = null;
@@ -143,9 +140,7 @@ function render() {
 
   const changed = current !== name;
   current = name;
-  if (location.hash === '#regulamento') {
-    requestAnimationFrame(() => $('#regulamento').scrollIntoView());
-  } else if (changed) {
+  if (changed) {
     window.scrollTo(0, 0);
     // Foco no título da tela para leitores de tela
     const h = $(`[data-screen="${screenId}"] h1`);
@@ -165,19 +160,14 @@ window.addEventListener('hashchange', render);
 /* ============================================================
    Home
    ============================================================ */
-function enterHome() {
-  setText('periodo', `Participações de ${D.start} a ${D.end}. Resultado revelado nesta página e nas redes da Warner Music Brasil dia ${D.result} às ${D.resultHour}.`);
+function enterEncerrada() {
+  setText('resultDate', `${D.result}, às ${D.resultHour}`);
 }
-$('#ctaParticipate').addEventListener('click', () => track('cta_participar'));
-
-function enterHomePos() {
-  const hasWinner = !!status.winner;
-  $('[data-screen="home-pos"] [data-block="winner"]').hidden = !hasWinner;
-  $('[data-screen="home-pos"] [data-block="awaiting"]').hidden = hasWinner;
-  setText('posTitle', hasWinner ? 'A cidade já tem um dono' : 'Participações encerradas');
-  setText('awaitingMsg', `O resultado será revelado nesta página e nas redes da Warner Music Brasil dia ${D.result} às ${D.resultHour}. Segura a ansiedade!`);
-  setText('winnerName', status.winner?.displayName || '');
-  setText('closedMsg', `A promoção foi encerrada em ${D.end}. Valeu a todos que encararam o desafio!`);
+function enterResultado() {
+  setText('winnerName', winnerName());
+  const faixa = (CONFIG.resultado?.faixa || '').trim();
+  setText('winnerTrack', faixa);
+  $$('[data-block="winnerTrack"]').forEach((el) => { el.hidden = !faixa; });
 }
 
 /* ============================================================
@@ -277,156 +267,11 @@ function renderTracks() {
 function syncTrackSelection() {
   const t = tracks?.find((x) => x.id === state.trackId);
   $('#pickedName').textContent = t ? trackLabel(t) : 'nenhuma ainda';
-  $('#toAnswer').disabled = !t;
+  $('#toQuiz').disabled = !t;
   $$('#trackList input[name="track"]').forEach((i) => { i.checked = i.value === state.trackId; });
 }
 function pickTrack(id) { set({ trackId: id }); syncTrackSelection(); track('selecionar_faixa', { track_id: id }); }
-$('#toAnswer').addEventListener('click', () => go('resposta'));
-
-/* ============================================================
-   Passo 2 – resposta
-   ============================================================ */
-const answer = $('#answer');
-answer.maxLength = CONFIG.limits.answerMax;
-async function enterAnswer() {
-  if (!tracks) { try { tracks = normalizeTracks(await api.getTracks()); } catch (_) { tracks = []; } }
-  const t = tracks.find((x) => x.id === state.trackId) || { title: '', artist: '' };
-  // Mostra o player da faixa escolhida (só recria se a faixa mudou)
-  const slot = $('#answerPlayer');
-  if (slot && slot.dataset.trackId !== t.id) {
-    slot.dataset.trackId = t.id || '';
-    slot.innerHTML = '';
-    if (t.spotifyId) {
-      mountSpotifyEmbed(slot, { spotifyId: t.spotifyId, embedUrl: t.spotifyEmbedUrl, title: `Player do Spotify: ${trackLabel(t)}` });
-    } else if (t.n) slot.textContent = trackLabel(t);
-  }
-  if (answer.value !== state.answer) answer.value = state.answer;
-  updateAnswerCount();
-}
-function updateAnswerCount() { $('#answerCount').textContent = `${answer.value.length}/${CONFIG.limits.answerMax} caracteres`; }
-answer.addEventListener('input', () => {
-  set({ answer: answer.value });
-  updateAnswerCount();
-  if (answer.value.trim()) { answer.removeAttribute('aria-invalid'); $('#answerErr').textContent = ''; }
-});
-$('#toForm').addEventListener('click', () => {
-  if (!answer.value.trim()) {
-    answer.setAttribute('aria-invalid', 'true');
-    $('#answerErr').textContent = 'Escreva sua resposta pra seguir.';
-    answer.focus();
-    return;
-  }
-  track('resposta_preenchida', { length: answer.value.length });
-  go('cadastro');
-});
-
-/* ============================================================
-   Passo 3 – cadastro
-   ============================================================ */
-const form = $('#participationForm');
-const FIELD_NAMES = ['nome', 'nascimento', 'cpf', 'email', 'telefone', 'cidade', 'estado'];
-/** Nome do campo no backend → nome do campo no formulário (para erros 422). */
-const BACKEND_FIELD = { name: 'nome', ageConfirmed: 'aceites', birthDate: 'nascimento', cpf: 'cpf', email: 'email', phone: 'telefone', city: 'cidade', state: 'estado', consents: 'aceites' };
-
-function showFieldError(name, msg) {
-  const input = form.elements[name];
-  if (input) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-  const el = $('#e-' + name);
-  if (el) el.textContent = msg || '';
-}
-$$('[data-mask]', form).forEach((input) => {
-  input.addEventListener('input', () => {
-    const masked = masks[input.dataset.mask](input.value);
-    if (masked !== input.value) input.value = masked;
-  });
-});
-FIELD_NAMES.forEach((name) => {
-  const input = form.elements[name];
-  input.addEventListener('blur', () => { if (input.value) showFieldError(name, validateField(name, input.value, CONFIG.limits)); });
-  input.addEventListener('input', () => { if (input.getAttribute('aria-invalid') === 'true') showFieldError(name, validateField(name, input.value, CONFIG.limits)); });
-});
-const REQUIRED_CHECKS = ['maiorIdade', 'aceiteRegulamento', 'aceitePrivacidade'];
-const checksOk = () => REQUIRED_CHECKS.every((n) => form.elements[n].checked);
-REQUIRED_CHECKS.forEach((n) => form.elements[n].addEventListener('change', () => { if (checksOk()) showFieldError('aceites', ''); }));
-
-function utm() {
-  const out = {};
-  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach((k) => { if (params.get(k)) out[k] = params.get(k); });
-  return out;
-}
-
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('#formAlert').textContent = '';
-  let firstInvalid = null;
-  FIELD_NAMES.forEach((name) => {
-    const msg = validateField(name, form.elements[name].value, CONFIG.limits);
-    showFieldError(name, msg);
-    if (msg && !firstInvalid) firstInvalid = form.elements[name];
-  });
-  if (!checksOk()) {
-    showFieldError('aceites', !form.elements.maiorIdade.checked
-      ? 'Confirme que tem 18 anos ou mais e aceite o regulamento e a Política de Privacidade pra participar.'
-      : 'Aceite o regulamento e a Política de Privacidade pra participar.');
-    if (!firstInvalid) firstInvalid = form.elements[REQUIRED_CHECKS.find((n) => !form.elements[n].checked)];
-  }
-  if (firstInvalid) { firstInvalid.focus(); return; }
-
-  const now = new Date().toISOString();
-  const payload = {
-    trackId: state.trackId,
-    answer: state.answer.trim(),
-    name: form.elements.nome.value.trim().replace(/\s+/g, ' '),
-    birthDate: parseBirthDate(form.elements.nascimento.value),
-    cpf: onlyDigits(form.elements.cpf.value),
-    email: form.elements.email.value.trim().toLowerCase(),
-    phone: onlyDigits(form.elements.telefone.value),
-    city: form.elements.cidade.value.trim(),
-    state: form.elements.estado.value,
-    ageConfirmed: { accepted: true, at: now },
-    consents: {
-      rules: { accepted: true, at: now },
-      privacy: { accepted: true, at: now },
-      marketingWarner: { accepted: form.elements.optinWarner.checked, at: now },
-    },
-    website: form.elements.website.value, // honeypot
-    utm: utm(),
-  };
-
-  const btn = $('#submitBtn');
-  setLoading(btn, true);
-  try {
-    const res = await api.createParticipation(payload);
-    set({ participationId: res.participationId, answer: '' });
-    form.reset();
-    track('participacao_enviada', { track_id: payload.trackId, optin_warner: payload.consents.marketingWarner.accepted });
-    resetRadio();
-    go('confirmado');
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 422 && Object.keys(err.fields).length) {
-      let focused = false;
-      Object.entries(err.fields).forEach(([k, msg]) => {
-        const name = BACKEND_FIELD[k] || k;
-        showFieldError(name, msg);
-        if (!focused && form.elements[name]) { form.elements[name].focus(); focused = true; }
-      });
-    } else {
-      const alert = $('#formAlert');
-      alert.textContent = err.code === 'already_participated'
-        ? 'Este CPF já está participando da promoção. Cada pessoa participa uma vez, conforme o regulamento.'
-        : friendlyError(err);
-      alert.focus();
-    }
-    track('participacao_erro', { code: err.code || 'unknown' });
-  } finally {
-    setLoading(btn, false);
-  }
-});
-
-/* ============================================================
-   Confirmação
-   ============================================================ */
-function enterConfirm() { setText('resultChip', `Resultado dia ${D.result} às ${D.resultHour}`); }
+$('#toQuiz').addEventListener('click', () => { set({ quizStep: 0 }); go('quiz'); });
 
 /* ============================================================
    Quiz
@@ -436,7 +281,7 @@ async function ensureQuiz() { if (!quiz) quiz = await api.getQuiz(); return quiz
 const quizComplete = () => !!quiz && quiz.questions.every((q) => state.quizAnswers[q.id]);
 function quizBack() {
   if (state.quizStep > 0) { set({ quizStep: state.quizStep - 1 }); renderQuestion(); return null; }
-  return isPromo() ? 'confirmado' : 'inicio';
+  return 'musica';
 }
 
 async function enterQuiz() {
@@ -458,7 +303,8 @@ async function enterQuiz() {
 function renderQuestion() {
   const q = quiz.questions[state.quizStep];
   const n = quiz.questions.length;
-  $('#quizDots').innerHTML = quiz.questions.map((_, i) => `<span class="${i <= state.quizStep ? 'is-on' : ''}"></span>`).join('');
+  // 1ª bolinha = faixa escolhida; as outras, as perguntas
+  $('#quizDots').innerHTML = ['<span class="is-on"></span>', ...quiz.questions.map((_, i) => `<span class="${i <= state.quizStep ? 'is-on' : ''}"></span>`)].join('');
   const body = $('#quizBody');
   body.innerHTML = `
     <fieldset class="quiz-fieldset slide-in">
@@ -583,7 +429,7 @@ $('#toRadio').addEventListener('click', async () => {
   if ($('#radioLoadingMsg')) $('#radioLoadingMsg').textContent = 'Escolhendo as faixas da sua estação…';
   try {
     let radio = await api.createRadio({
-      participationId: state.participationId, // null fora da promoção
+      participationId: null, // campanha encerrada: rádio sem inscrição
       trackId: state.trackId, // define o gênero da rádio quando não há inscrição
       answers: state.quizAnswers,
       name: nameInput.value.trim(),
@@ -728,12 +574,9 @@ $$('[data-share]').forEach((btn) => btn.addEventListener('click', async () => {
 $('#newRadio')?.addEventListener('click', () => { resetRadio(); go('quiz'); });
 
 const SCREEN_ENTER = {
-  'home-promo': enterHome,
-  'home-pos': enterHomePos,
-  'home-arquivo': enterHomePos,
+  'home-encerrada': enterEncerrada,
+  'home-resultado': enterResultado,
   musica: enterMusic,
-  resposta: enterAnswer,
-  confirmado: enterConfirm,
   quiz: enterQuiz,
   personalizar: enterCustomize,
   radio: enterRadio,
@@ -794,19 +637,17 @@ async function mountQA() {
     await ensureQuiz();
   } catch (_) {}
   const seed = async (route) => {
-    if (['resposta', 'cadastro', 'confirmado'].includes(route) && !state.trackId) set({ trackId: tracks[0].id });
-    if (route === 'cadastro' && !state.answer) set({ answer: 'Resposta de teste.' });
-    if (['confirmado', 'quiz', 'personalizar', 'radio'].includes(route) && !state.participationId) set({ participationId: 'p_qa' });
+    if (['quiz', 'personalizar', 'radio'].includes(route) && !state.trackId) set({ trackId: tracks[0].id });
     if (['personalizar', 'radio'].includes(route) && !quizComplete()) {
       const a = {}; quiz.questions.forEach((q) => { a[q.id] = q.options[1].id; }); set({ quizAnswers: a, quizStep: quiz.questions.length - 1 });
     }
-    if (route === 'radio' && !state.radio) set({ radio: await api.createRadio({ participationId: 'p_qa', answers: state.quizAnswers, name: 'Vice Nights' }) });
+    if (route === 'radio' && !state.radio) set({ radio: await api.createRadio({ participationId: null, trackId: state.trackId, answers: state.quizAnswers, name: 'Vice Nights' }) });
     if (route === 'quiz') set({ quizStep: 0 });
   };
   const wrap = document.createElement('div');
   wrap.className = 'qa';
-  const routes = [['inicio', 'Home (fase atual)'], ['musica', '1. Escolha da faixa'], ['resposta', '2. Por que essa faixa'], ['cadastro', '3. Cadastro'], ['confirmado', 'Confirmação'], ['quiz', 'Quiz'], ['personalizar', 'Nome e capa'], ['radio', 'Rádio gerada']];
-  const phases = [['pre', 'Antes do início'], ['promo', 'Promoção ativa'], ['encerrada', 'Encerrada, sem resultado'], ['resultado', 'Resultado + criar rádio'], ['arquivo', 'Só resultado']];
+  const routes = [['inicio', 'Home (fase atual)'], ['musica', '1. Escolha da faixa'], ['quiz', '2. Perguntas'], ['personalizar', '3. Nome da rádio'], ['radio', 'Rádio gerada']];
+  const phases = [['encerrada', 'Encerrada, aguardando resultado'], ['resultado', 'Resultado publicado']];
   wrap.innerHTML = `<button type="button" aria-expanded="false">QA</button><div class="qa-panel" hidden>
     <p>Telas</p>${routes.map(([r, l]) => `<a href="#${r}" data-qa-route="${r}">${l}</a>`).join('')}
     <p>Fase (fase atual: ${status.phase})</p>${phases.map(([f, l]) => `<a href="?qa=1&fase=${f}#inicio">${l}</a>`).join('')}
