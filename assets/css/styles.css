@@ -465,7 +465,7 @@ select.input option { color: var(--text); background: var(--bg-deep); }
 .fim-sub { font-family: var(--font-display); font-weight: 800; font-size: clamp(20px, 1.5vw + 16px, 26px); line-height: 1.25; margin: 0; }
 .fim-destaque { font-weight: 700; color: var(--text); }
 .fim-cta { box-shadow: 0 10px 32px rgba(243, 160, 151, .35); }
-.fim-content > .fim-cta { width: 100%; }
+.fim-content > .fim-cta { width: 100%; margin-top: 16px; }
 .fim-cta span[aria-hidden] { font-size: 20px; letter-spacing: 0; }
 @media (min-width: 960px) {
   .fim-content { align-items: flex-start; text-align: left; justify-content: center; }
