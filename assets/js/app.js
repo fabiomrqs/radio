@@ -79,6 +79,8 @@ async function loadStatus() {
   try { status = await api.getStatus(); } catch (_) { status = { phase: phaseByDate(), winner: null }; }
   // Campanha encerrada: mesmo que o servidor ainda diga 'pre'/'promo', o site mostra a fase encerrada
   if (CONFIG.features.campanhaEncerrada && ['pre', 'promo'].includes(status.phase)) status.phase = 'encerrada';
+  // Resultado publicado: a home passa a ser a página do vencedor, seja qual for a fase do servidor
+  if (CONFIG.features.resultadoPublicado && status.phase !== 'arquivo') status.phase = 'resultado';
   if (QA && params.get('fase')) {
     status.phase = params.get('fase');
     if (['resultado', 'arquivo'].includes(status.phase) && !status.winner) status.winner = { displayName: 'Ana S.' };

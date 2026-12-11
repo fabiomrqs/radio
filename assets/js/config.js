@@ -55,6 +55,8 @@ export const CONFIG = {
     unreleasedSelectable: false,
     /** true = campanha encerrada: a home mostra "Obrigado por participar!" e o fluxo vai direto para a rádio. */
     campanhaEncerrada: true,
+    /** true = resultado divulgado: a home mostra "Temos um vencedor!" (precisa de resultado.vencedor preenchido). */
+    resultadoPublicado: true,
   },
 
   links: {
@@ -77,7 +79,7 @@ export const CONFIG = {
    * desde que o nome esteja preenchido aqui ou em VENCEDOR_NOME no Render. Deixe '' até lá.
    */
   resultado: {
-    vencedor: '',   // nome abreviado, ex.: 'J. M. S.'
+    vencedor: 'Guilherme G',   // nome abreviado, ex.: 'J. M. S.'
     faixa: '',      // música escolhida pelo vencedor; vazio esconde a linha
   },
 
