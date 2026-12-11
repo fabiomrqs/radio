@@ -79,7 +79,7 @@ export const CONFIG = {
    * desde que o nome esteja preenchido aqui ou em VENCEDOR_NOME no Render. Deixe '' até lá.
    */
   resultado: {
-    vencedor: 'Guilherme G',   // nome abreviado, ex.: 'J. M. S.'
+    vencedor: 'Guilherme G.',   // nome abreviado, ex.: 'J. M. S.'
     faixa: '',      // música escolhida pelo vencedor; vazio esconde a linha
   },
 

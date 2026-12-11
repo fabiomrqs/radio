@@ -2,9 +2,9 @@
  * Camada de API. Toda comunicação com o backend passa por aqui.
  * O contrato de cada rota está documentado no README.md.
  */
-import { CONFIG } from './config.js?v=20261211b';
-import * as mocks from './mocks.js?v=20261211b';
-import { ApiError } from './errors.js?v=20261211b';
+import { CONFIG } from './config.js?v=20261211c';
+import * as mocks from './mocks.js?v=20261211c';
+import { ApiError } from './errors.js?v=20261211c';
 
 export { ApiError };
 

@@ -2,16 +2,16 @@
  * Rádio GTAVI: The Album – aplicação.
  * Roteamento por hash (#inicio, #musica…) para funcionar em qualquer hospedagem estática.
  */
-import { CONFIG } from './config.js?v=20261211b';
-import { api, ApiError } from './api.js?v=20261211b';
-import { state, set, resetRadio } from './store.js?v=20261211b';
-import { masks, validateField, parseBirthDate, onlyDigits } from './validation.js?v=20261211b';
-import { isBlocked } from './profanity.js?v=20261211b';
-import { track } from './analytics.js?v=20261211b';
-import { mountSpotifyEmbed, pauseAllEmbeds } from './embeds.js?v=20261211b';
-import { gerarImagemStory } from './share-image.js?v=20261211b';
-import { embedPdf } from './pdf-embed.js?v=20261211b';
-import { artistsWithPhotos } from './artist-photos.js?v=20261211b';
+import { CONFIG } from './config.js?v=20261211c';
+import { api, ApiError } from './api.js?v=20261211c';
+import { state, set, resetRadio } from './store.js?v=20261211c';
+import { masks, validateField, parseBirthDate, onlyDigits } from './validation.js?v=20261211c';
+import { isBlocked } from './profanity.js?v=20261211c';
+import { track } from './analytics.js?v=20261211c';
+import { mountSpotifyEmbed, pauseAllEmbeds } from './embeds.js?v=20261211c';
+import { gerarImagemStory } from './share-image.js?v=20261211c';
+import { embedPdf } from './pdf-embed.js?v=20261211c';
+import { artistsWithPhotos } from './artist-photos.js?v=20261211c';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
