@@ -1,5 +1,10 @@
 # Rádio GTAVI: The Album – front-end
 
+> **Campanha encerrada (`CONFIG.features.campanhaEncerrada = true`):** a home mostra "Obrigado por participar!" e o
+> fluxo é só da rádio: faixa (`#musica`) → 2 perguntas (`#quiz`) → nome (`#personalizar`) → rádio (`#radio`).
+> O cadastro foi removido. A partir de `dates.result` (11/12 às 19h) a home vira "Temos um vencedor!" se
+> `CONFIG.resultado.vencedor` (ou `VENCEDOR_NOME` no Render) estiver preenchido.
+
 Site da promoção da Warner Music. HTML, CSS e JavaScript puros (ES modules), sem build e sem dependências.
 Responsivo (mobile first, com layout de duas colunas a partir de 960px) e pronto para ligar no backend.
 

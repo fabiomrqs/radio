@@ -2,9 +2,9 @@
  * Respostas simuladas da API (CONFIG.useMocks = true). Seguem exatamente o contrato do README.
  * CPFs de teste: 529.982.247-25 (sucesso) · 111.444.777-35 (já participou → 409).
  */
-import { CONFIG } from './config.js';
-import { isBlocked } from './profanity.js';
-import { ApiError } from './errors.js';
+import { CONFIG } from './config.js?v=20261211b';
+import { isBlocked } from './profanity.js?v=20261211b';
+import { ApiError } from './errors.js?v=20261211b';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const KV = 'assets/img/kv-gta-vi-the-album.jpg';
@@ -68,7 +68,7 @@ export const api = {
   },
   async getTracks() {
     // Usa a lista real (assets/data/tracks.json) também no modo simulado
-    if (CONFIG.tracksUrl) { const { getStaticTracks } = await import('./api.js'); return getStaticTracks(); }
+    if (CONFIG.tracksUrl) { const { getStaticTracks } = await import('./api.js?v=20261211b'); return getStaticTracks(); }
     await wait(500); return { tracks: TRACKS };
   },
   async getQuiz() { await wait(300); return QUIZ; },

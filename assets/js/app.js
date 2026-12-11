@@ -2,16 +2,16 @@
  * Rádio GTAVI: The Album – aplicação.
  * Roteamento por hash (#inicio, #musica…) para funcionar em qualquer hospedagem estática.
  */
-import { CONFIG } from './config.js';
-import { api, ApiError } from './api.js';
-import { state, set, resetRadio } from './store.js';
-import { masks, validateField, parseBirthDate, onlyDigits } from './validation.js';
-import { isBlocked } from './profanity.js';
-import { track } from './analytics.js';
-import { mountSpotifyEmbed, pauseAllEmbeds } from './embeds.js';
-import { gerarImagemStory } from './share-image.js';
-import { embedPdf } from './pdf-embed.js';
-import { artistsWithPhotos } from './artist-photos.js';
+import { CONFIG } from './config.js?v=20261211b';
+import { api, ApiError } from './api.js?v=20261211b';
+import { state, set, resetRadio } from './store.js?v=20261211b';
+import { masks, validateField, parseBirthDate, onlyDigits } from './validation.js?v=20261211b';
+import { isBlocked } from './profanity.js?v=20261211b';
+import { track } from './analytics.js?v=20261211b';
+import { mountSpotifyEmbed, pauseAllEmbeds } from './embeds.js?v=20261211b';
+import { gerarImagemStory } from './share-image.js?v=20261211b';
+import { embedPdf } from './pdf-embed.js?v=20261211b';
+import { artistsWithPhotos } from './artist-photos.js?v=20261211b';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
